@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pink Diary · 1.0 Beta 3 · 人像精修</title>
+<title>Pink Diary · 1.0 Beta 4 · 人像精修</title>
 <style>
 :root{--ink:#493943;--muted:#907d87;--pink:#c87996;--line:#eadde3;--paper:#fffdfd;--soft:#f8f2f4;--shadow:0 12px 34px rgba(69,42,55,.07)}
 *{box-sizing:border-box}body{margin:0;background:#f6f1f3;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -178,7 +178,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
 </aside>
 <section class="stage">
   <div class="stage-top"><strong id="stageTitle">GIRL'S DAY / SWEET EDITION</strong><span>900 × 1200 · 3:4 COVER</span></div>
-  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta 3</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
+  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta 4</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
   <div id="fast"><div class="row result-actions"><button id="compare" class="opts">看原图</button><button id="save" class="opts">保存高清图</button></div><div class="opts row"><button id="space">保留原景</button><button id="mode">杂志封面</button><button id="editNew">精修</button></div><div class="styleBox opts">
 <label for="choose">写真风格</label><select id="choose"></select>
 <span id="verse"></span></div><label class="opts" id="effect">精修强度<input id="amount" type="range" min="0" max="100" value="86"><output id="pct">86%</output></label><div class="row"><label for="photo" id="pick">选择照片</label></div><button hidden id="retryLoad">重新加载精修</button><div id="panHint" hidden>单指拖动 · 双指缩放 <button hidden id="resetFrame">恢复构图</button></div><div id="status" role="status">选一张单人照自动精修，选多张做拼贴</div><button type="button" id="privacy">照片仅在本机处理 · 使用说明</button>
@@ -216,7 +216,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
  </div>
 </aside>
 </main>
-<footer>Pink Diary 1.0 Beta 3 · 仅在本机处理 · 1800 × 2400 PNG</footer>
+<footer>Pink Diary 1.0 Beta 4 · 仅在本机处理 · 1800 × 2400 PNG</footer>
 <script>
 (()=>{
 'use strict';
@@ -449,6 +449,27 @@ const detect=pico.unpack_cascade(Int8Array.from(atob('AwAAAIF/gX8GAAAA1AEAAO8kyQ
 // Quick correction stays local even when the optional models cannot download.
 const lightPatches=new WeakMap()
 const lightReady=p=>!!(p?.face?.size && !(p.landmarks&&p.regions))
+function mobilePhoto(im){
+ const r=2560/Math.max(im.width,im.height)
+ if(r>=1)return im
+ const c=surface(im.width*r,im.height*r)
+ c.drawImage(im,0,0,c.canvas.width,c.canvas.height)
+ return c.canvas
+}
+function findPortrait(im){
+ const face=locate(im)
+ if(face)return face
+ // Padding gives the detector room for the cascade window on close selfies.
+ const c=surface(360,360),s=264/Math.max(im.width,im.height)
+ const w=im.width*s,h=im.height*s,x=(360-w)/2,y=(360-h)/2
+ c.fillStyle='#888'
+ c.fillRect(0,0,360,360)
+ c.drawImage(im,x,y,w,h)
+ const f=locate(c.canvas)
+ if(!f)return null
+ const a=(360*f.x-x)/w,b=(360*f.y-y)/h
+ return a>.1&&a<.9&&b>.1&&b<.9?{x:a,y:b,size:f.size*360/w}:null
+}
 function lightPortrait(g,p,style,x,y,w,h,power){
  const im=p.image, f=p.face
  let patch=lightPatches.get(im)
@@ -511,8 +532,15 @@ function installPan(){
    try{canvas.setPointerCapture(e.pointerId)}catch{}
    points.set(e.pointerId,pointerPos(e))
    begin(p)
+   base.tap=points.size===1&&!p.face&&!p.landmarks&&!compare
   }else if(points.has(e.pointerId)){
    if(e.type!=='pointermove'||base.p!==p){
+    if(e.type==='pointerup'&&base.tap&&base.p===p&&!p.face&&!p.landmarks){
+     const {x,y,w,h,cx,cy,z}=base
+     p.face={x:.5+(x-cx)/(w*z),y:.5+(y-cy)/(h*z),size:Math.min(.42,310/(w*z))}
+     Object.assign(p.state,{manual:true,x:cx,y:cy})
+     syncStudio();draw()
+    }
     points.delete(e.pointerId)
     if(points.size)begin(p)
     return
@@ -521,6 +549,7 @@ function installPan(){
    const now=geometry(),{x,y,d,z,w,h,cx,cy}=base
    const dx=now.x-x,dy=now.y-y
    if(!d&&Math.hypot(dx,dy)<3)return
+   base.tap=false
    const zoom=d?Math.max(1,Math.min(2.5,z*now.d/d)):
     Math.max(z,Math.min(1.28,Math.max((W+2*Math.abs(cx+dx))/w,(H+2*Math.abs(cy+dy))/h)))
    const ox=d?now.x+(cx-x)*zoom/z:cx+dx,oy=d?now.y+(cy-y)*zoom/z:cy+dy
@@ -564,7 +593,7 @@ async function getPart([file,size]){
   const controller=new AbortController()
   try{
    const data=await limit(fetch(file,{signal:controller.signal,cache:attempt?'reload':'default'})
-    .then(r=>{if(!r.ok)throw Error('download');return r.arrayBuffer()}),12000)
+    .then(r=>{if(!r.ok)throw Error('download');return r.arrayBuffer()}),8000)
    if(data.byteLength!==size)throw Error('incomplete')
    downloaded.set(file,data)
    return
@@ -584,10 +613,15 @@ function reportLoad(message){
 function showProgress(){
  const quickCount=photos.filter(lightReady).length
  const label=quickCount?(amount?(photos.length>1?quickCount+' 张轻修':'轻修可用'):'强度为 0'):''
+ if(photos.length===1&&!quickCount&&!photos[0].landmarks&&quick()){
+  $('status').textContent='点一下照片里的鼻尖即可轻修'+(progress?' · '+progress:'')
+  return
+ }
  if(label||progress)$('status').textContent=[label,progress].filter(Boolean).join(' · ')
 }
 async function loadAll(){
- const queue=Object.values(parts).flat()
+ const ids=Object.keys(parts).filter(k=>k!=='model')
+ const queue=ids.flatMap(id=>parts[id])
  const total=queue.reduce((n,p)=>n+p[1],0)
  let halted=false
  async function worker(){
@@ -600,11 +634,11 @@ async function loadAll(){
    reportLoad('加载精修 '+Math.floor(100*bytes/total)+'%')
   }
  }
- reportLoad('首次加载精修工具，照片留在本机')
+ reportLoad('正在加载细节')
  try{
-  await limit(Promise.all(Array.from({length:4},worker)),120000)
+  await limit(Promise.all(Array.from({length:4},worker)),40000)
   reportLoad('正在本机准备精修…')
-  await limit(Promise.all(Object.keys(parts).map(id=>
+  await limit(Promise.all(ids.map(id=>
    asset(id,id==='wasm'?'application/wasm':['bundle','loader'].includes(id)?'text/javascript':null)
   )),15000)
   downloaded.clear()
@@ -617,14 +651,15 @@ async function preparePortraits(group){
  retry.onclick=()=>preparePortraits(group)
  try{
   if(typeof DecompressionStream==='undefined'||typeof WebAssembly==='undefined')throw Error('unsupported')
+  reportLoad('加载精修中')
   await (preparation??=loadAll().catch(e=>{preparation=null;throw e}))
   for(const p of group){
    if(ticket!==sequence)return
    reportLoad('正在本机精修…')
    const processed={...p}
-   await limit(separate(processed),20000)
+   await limit(refineFace(processed),15000)
    if(ticket!==sequence)return
-   if(!processed.regions||processed.faceError)throw Error('model')
+   if(!processed.landmarks)continue
    Object.assign(p,processed,{state:p.state})
    patches.delete(p.image)
   }
@@ -637,10 +672,62 @@ async function preparePortraits(group){
   if(e.message==='unsupported'){
    reportLoad('完整精修需使用新版浏览器')
   }else{
-   reportLoad(photos.some(lightReady)?'完整精修暂不可用':'未能加载精修，请重试')
+   reportLoad(e.message==='timeout'||e.name==='TypeError'?'网络较慢':'细节暂不可用')
    retry.hidden=false
   }
  }
+}
+
+// The existing faceInterior and lipGuard clip all edits to the landmark mesh.
+// Suppress dark hair and non-skin pixels without fetching the studio model.
+async function refineFace(p){
+ let model
+ try{model=await (faceNet??=loadFaceNet())}catch(e){faceNet=null;throw e}
+ const im=p.image,r=Math.min(1,768/Math.max(im.width,im.height))
+ const c=surface(im.width*r,im.height*r),{width:w,height:h}=c.canvas
+ c.drawImage(im,0,0,w,h)
+ setupFace(p,model.detect(c.canvas).faceLandmarks?.[0])
+ if(!p.landmarks&&p.face?.size){
+  const side=p.face.size*im.width*1.7,x=p.face.x*im.width-side/2,y=p.face.y*im.height-side/2
+  const a=surface(384,384)
+  a.drawImage(im,x,y,side,side,0,0,384,384)
+  setupFace(p,model.detect(a.canvas).faceLandmarks?.[0]?.map(v=>({...v,x:(x+v.x*side)/im.width,y:(y+v.y*side)/im.height})))
+ }
+ if(!p.landmarks)return
+ const img=c.getImageData(0,0,w,h),d=img.data
+ for(let i=0;i<d.length;i+=4){
+  const r=d[i],g=d[i+1],b=d[i+2]
+  d[i]=0
+  d[i+1]=255*clamp((g-22)/40)*clamp((r-b+10)/22)*clamp((r-g+12)/18)
+ }
+ c.putImageData(img,0,0)
+ p.regions=c.canvas
+}
+async function requestStudio(){
+ const p=photos[0],button=$('space')
+ if(p.studioOK)return
+ button.disabled=true
+ button.textContent='准备影棚…'
+ try{
+  const todo=parts.model.slice()
+  async function worker(){
+   while(todo.length){
+    const part=todo.shift()
+    if(!downloaded.has(part[0]))await getPart(part)
+   }
+  }
+  if(!resources.has('model'))await Promise.all([worker(),worker(),worker()])
+  const copy={...p}
+  await separate(copy)
+  if(photos[0]!==p)return
+  if(!copy.studioOK||!copy.mask)throw Error('studio')
+  Object.assign(p,{mask:copy.mask,studioOK:true})
+  parts.model.forEach(([key])=>downloaded.delete(key))
+  studio=true
+  showOriginal(false)
+ }catch{
+  if(photos[0]===p)button.textContent='影棚不可用 · 重试'
+ }finally{button.disabled=false}
 }
 
 function asset(id,type){
@@ -845,7 +932,7 @@ function backdrop(g,w,h,k){
 }
 function syncStudio(){
  const p=photos[0],usable=!!(p&&p.studioOK&&layoutMode==='single');
- $('space').hidden=!usable;
+ $('space').hidden=!usable&&!(p?.landmarks&&layoutMode==='single');
  $('space').textContent=studio?'保留原景':'换影棚';
  $('space').setAttribute('aria-pressed',studio)
  $('mode').hidden=photos.length!==1||layoutMode!=='single'
@@ -866,7 +953,7 @@ function syncStudio(){
  $('choose').value=$('editStyle').value=theme
  $('verse').textContent=photos.length===1?$('coverSub').value:''
 }
-$('space').onclick=()=>{snapshot();studio=!studio;showOriginal(false);syncStudio()}
+$('space').onclick=()=>{if(!photos[0]?.studioOK)return requestStudio();snapshot();studio=!studio;showOriginal(false);syncStudio()}
 
 
 let net, busy=false, compare=false, cover=false, amount=.86;
@@ -1210,8 +1297,9 @@ function portrait(g,p,style,x,y,w,h,power,small=false){
  }else g.drawImage(im,x,y,w,h)
  if(power>0&&lightReady(p))lightPortrait(g,p,style,x,y,w,h,power)
  if(power>0&&p.landmarks&&p.regions&&Object.values(detail).some(Boolean)){
-  const f=facePatch(p,style,power,small)
-  g.drawImage(f.canvas,x+w*f.left,y+h*f.top,w*f.sw,h*f.sh)
+  const f=facePatch(p,style,1,small)
+  g.save();g.globalAlpha*=power
+  g.drawImage(f.canvas,x+w*f.left,y+h*f.top,w*f.sw,h*f.sh);g.restore()
  }
 }
 
@@ -1378,7 +1466,7 @@ $('photo').onchange=async e=>{
    try{
     im.src=url
     await limit(im.decode(),15000)
-    const p={face:locate(im),image:im,name:f.name,state:{x:0,y:0,zoom:1,brightness:100,saturation:100,filter:'none',frame:'auto'}}
+    const image=mobilePhoto(im),p={face:findPortrait(image),image,name:f.name,state:{x:0,y:0,zoom:1,brightness:100,saturation:100,filter:'none',frame:'auto'}}
     ok.push(p)
    }finally{URL.revokeObjectURL(url)}
   }
