@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pink Diary · 1.0 Beta 4 · 人像精修</title>
+<title>Pink Diary · 1.0 Beta 5 · 人像精修</title>
 <style>
 :root{--ink:#493943;--muted:#907d87;--pink:#c87996;--line:#eadde3;--paper:#fffdfd;--soft:#f8f2f4;--shadow:0 12px 34px rgba(69,42,55,.07)}
 *{box-sizing:border-box}body{margin:0;background:#f6f1f3;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -178,7 +178,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
 </aside>
 <section class="stage">
   <div class="stage-top"><strong id="stageTitle">GIRL'S DAY / SWEET EDITION</strong><span>900 × 1200 · 3:4 COVER</span></div>
-  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta 4</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
+  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta 5</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
   <div id="fast"><div class="row result-actions"><button id="compare" class="opts">看原图</button><button id="save" class="opts">保存高清图</button></div><div class="opts row"><button id="space">保留原景</button><button id="mode">杂志封面</button><button id="editNew">精修</button></div><div class="styleBox opts">
 <label for="choose">写真风格</label><select id="choose"></select>
 <span id="verse"></span></div><label class="opts" id="effect">精修强度<input id="amount" type="range" min="0" max="100" value="86"><output id="pct">86%</output></label><div class="row"><label for="photo" id="pick">选择照片</label></div><button hidden id="retryLoad">重新加载精修</button><div id="panHint" hidden>单指拖动 · 双指缩放 <button hidden id="resetFrame">恢复构图</button></div><div id="status" role="status">选一张单人照自动精修，选多张做拼贴</div><button type="button" id="privacy">照片仅在本机处理 · 使用说明</button>
@@ -216,7 +216,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
  </div>
 </aside>
 </main>
-<footer>Pink Diary 1.0 Beta 4 · 仅在本机处理 · 1800 × 2400 PNG</footer>
+<footer>Pink Diary 1.0 Beta 5 · 仅在本机处理 · 1800 × 2400 PNG</footer>
 <script>
 (()=>{
 'use strict';
@@ -489,7 +489,8 @@ function lightPortrait(g,p,style,x,y,w,h,power){
    const skin=edge*clamp((r-blue+3)/22)*clamp((r-v+5)/13)*clamp((v-30)/42)*clamp((88-r+v)/28)
    if(!skin)continue
    const cheek=Math.exp(-(((Math.abs(a)-.23)/.135)**2+((b-.09)/.095)**2))
-   const lift=(9+light*39)*clamp((265-v)/106)
+   const l=(r+2*v+blue)/1020
+   const lift=(6+light*14)*4*l*(1-l)
    for(let t=0;t<3;t++){
     const m=k+t,avg=(raw[m-step*4]+raw[m+step*4]+raw[m-step*n*4]+raw[m+step*n*4])/4
     const diff=avg-raw[m]
@@ -1200,32 +1201,55 @@ function sculptLight(g,t,F,w,h,region,style,k,hasFrames){
 
 // Leave a clear margin around the entire face oval, then feather inward.
 const oval=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]
+// Smooth alpha in pixels, including WebViews that ignore Canvas filters.
+function featherAlpha(data,w,h,radius,inside){
+ const n=w*h,r=Math.max(1,Math.round(radius)),scale=1/(2*r+1)
+ const a=new Float32Array(n),b=new Float32Array(n)
+ for(let i=0;i<n;i++)a[i]=data[4*i+3]/255
+ for(let pass=0;pass<3;pass++){
+  for(let y=0;y<h;y++){
+   const row=y*w
+   let sum=0
+   for(let x=-r;x<w;x++){
+    if(x+r<w)sum+=a[row+x+r]
+    if(x>r)sum-=a[row+x-r-1]
+    if(x>=0)b[row+x]=sum*scale
+   }
+  }
+  for(let x=0;x<w;x++){
+   let sum=0
+   for(let y=-r;y<h;y++){
+    if(y+r<h)sum+=b[(y+r)*w+x]
+    if(y>r)sum-=b[(y-r-1)*w+x]
+    if(y>=0)a[y*w+x]=sum*scale
+   }
+  }
+ }
+ for(let i=0;i<n;i++){
+  const j=4*i+3
+  if(inside){
+   const u=clamp((a[i]-.46)/.54)
+   data[j]*=u*u*(3-2*u)
+  }else data[j]=Math.max(data[j],255*clamp(2*a[i]))
+ }
+ return data
+}
 function faceInterior(t,F,w,h){
  const mask=surface(w,h)
  mask.beginPath()
  oval.forEach((id,i)=>i?mask.lineTo(...t[id]):mask.moveTo(...t[id]))
  mask.closePath();mask.fill()
- mask.globalCompositeOperation='destination-out'
- mask.lineJoin='round';mask.lineWidth=Math.max(7,F*.10);mask.stroke()
- const soft=surface(w,h)
- soft.filter='blur('+Math.max(.8,F*.016)+'px)'
- soft.drawImage(mask.canvas,0,0)
- const data=soft.getImageData(0,0,w,h).data
- for(let i=3;i<data.length;i+=4)data[i]=Math.max(0,(data[i]-16)*255/239)
- return data
+ return featherAlpha(mask.getImageData(0,0,w,h).data,w,h,F*.092,true)
 }
 
-// A feathered exclusion zone keeps the source lips, teeth and highlights intact.
 function lipGuard(t,F,w,h){
  const c=surface(w,h)
  const ids=[61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146]
  c.beginPath()
  ids.forEach((id,i)=>i?c.lineTo(...t[id]):c.moveTo(...t[id]))
  c.closePath()
- c.filter='blur('+Math.max(.6,F*.009)+'px)'
- c.lineWidth=Math.max(4,F*.085);c.lineJoin='round'
- c.fill();c.stroke()
- return c.getImageData(0,0,w,h).data
+ c.fill()
+ return featherAlpha(c.getImageData(0,0,w,h).data,w,h,F*.042,false)
 }
 // Apply cosmetics at the original pixel coordinates.
 function facePatch(p,style,power,small){
@@ -1259,7 +1283,7 @@ function facePatch(p,style,power,small){
   const soft=sk*.48/(1+diff*diff/105)
   // A shared tone curve preserves the direction of the source light.
   const l=(rgb[i]+2*rgb[i+1]+rgb[i+2])/1020
-  const fill=d('fill')*power*region[i+1]/255*16*6*l*(1-l)*(1-l)
+  const fill=d('fill')*power*region[i+1]/255*8.5*4*l*(1-l)
   for(let j=0;j<3;j++){
    const c=rgb[i+j]
    rgb[i+j]=c+(mean[i+j]-c)*soft+fill*clamp((255-c)/36)
@@ -1275,7 +1299,7 @@ function facePatch(p,style,power,small){
  for(let y=0,n=0;y<h;y++)for(let x=0;x<w;x++,n++){
   const i=n*4
   const safe=clamp(1-region[i]/150)*clamp(region[i+1]/95)*(band?band(x,y):1)
-  res[i+3]=inner[i+3]*safe*clamp(1-guard[i+3]/227)
+  res[i+3]=inner[i+3]*safe*(1-guard[i+3]/255)
  }
  out.putImageData(layer,0,0)
  const item={key,canvas:out.canvas,left:left/W,top:top/H,sw:sw/W,sh:sh/H}
