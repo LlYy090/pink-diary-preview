@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pink Diary · 1.0 Beta 5 · 人像精修</title>
+<title>Pink Diary · 1.0 Beta 6 · 人像精修</title>
 <style>
 :root{--ink:#493943;--muted:#907d87;--pink:#c87996;--line:#eadde3;--paper:#fffdfd;--soft:#f8f2f4;--shadow:0 12px 34px rgba(69,42,55,.07)}
 *{box-sizing:border-box}body{margin:0;background:#f6f1f3;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -178,7 +178,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
 </aside>
 <section class="stage">
   <div class="stage-top"><strong id="stageTitle">GIRL'S DAY / SWEET EDITION</strong><span>900 × 1200 · 3:4 COVER</span></div>
-  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta 5</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
+  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta 6</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
   <div id="fast"><div class="row result-actions"><button id="compare" class="opts">看原图</button><button id="save" class="opts">保存高清图</button></div><div class="opts row"><button id="space">保留原景</button><button id="mode">杂志封面</button><button id="editNew">精修</button></div><div class="styleBox opts">
 <label for="choose">写真风格</label><select id="choose"></select>
 <span id="verse"></span></div><label class="opts" id="effect">精修强度<input id="amount" type="range" min="0" max="100" value="86"><output id="pct">86%</output></label><div class="row"><label for="photo" id="pick">选择照片</label></div><button hidden id="retryLoad">重新加载精修</button><div id="panHint" hidden>单指拖动 · 双指缩放 <button hidden id="resetFrame">恢复构图</button></div><div id="status" role="status">选一张单人照自动精修，选多张做拼贴</div><button type="button" id="privacy">照片仅在本机处理 · 使用说明</button>
@@ -216,11 +216,11 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
  </div>
 </aside>
 </main>
-<footer>Pink Diary 1.0 Beta 5 · 仅在本机处理 · 1800 × 2400 PNG</footer>
+<footer>Pink Diary 1.0 Beta 6 · 仅在本机处理 · 1800 × 2400 PNG</footer>
 <script>
 (()=>{
 'use strict';
-const $=id=>document.getElementById(id), canvas=$('art'), ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id), canvas=$('art'), screenArt=canvas.getContext('2d'), ctx=surface(canvas.width,canvas.height);
 /* picojs & pico facefinder by Nenad Markus, https://github.com/nenadmarkus/picojs
 The MIT License
 
@@ -722,6 +722,10 @@ async function requestStudio(){
   await separate(copy)
   if(photos[0]!==p)return
   if(!copy.studioOK||!copy.mask)throw Error('studio')
+  // Reject a cutout that removes the subject's face.
+  const mask=copy.mask,alpha=mask.getContext('2d').getImageData(0,0,mask.width,mask.height).data
+  const visible=p.landmarks.filter(({x,y})=>alpha[4*(Math.floor(y*mask.height)*mask.width+Math.floor(x*mask.width))+3]>128)
+  if(visible.length<p.landmarks.length*.8)throw Error('incomplete cutout')
   Object.assign(p,{mask:copy.mask,studioOK:true})
   parts.model.forEach(([key])=>downloaded.delete(key))
   studio=true
@@ -1252,9 +1256,9 @@ function lipGuard(t,F,w,h){
  return featherAlpha(c.getImageData(0,0,w,h).data,w,h,F*.042,false)
 }
 // Apply cosmetics at the original pixel coordinates.
-function facePatch(p,style,power,small){
+function facePatch(p,style,power,small,preview){
  const im=p.image,{width:W,height:H}=im
- const key=[style,power,...Object.values(detail)].join('/')
+ const key=[preview,style,power,...Object.values(detail)].join('/')
  const prev=patches.get(im)
  if(!small&&prev?.key===key)return prev
  const pts=p.landmarks.map(v=>[v.x*W,v.y*H])
@@ -1262,7 +1266,7 @@ function facePatch(p,style,power,small){
  const bounds=i=>pts.slice(0,468).map(q=>q[i])
  const left=Math.max(0,Math.floor(Math.min(...bounds(0))-width*.2)),top=Math.max(0,Math.floor(Math.min(...bounds(1))-width*.16))
  const sw=Math.min(W-left,Math.ceil(Math.max(...bounds(0))-left+width*.2)),sh=Math.min(H-top,Math.ceil(Math.max(...bounds(1))-top+width*.2))
- const s=Math.min(2,(small?230:1060)/Math.max(sw,sh))
+ const s=Math.min(2,(small?230:preview?420:1060)/Math.max(sw,sh))
  const g=surface(sw*s,sh*s),{width:w,height:h}=g.canvas
  const t=pts.map(([x,y])=>[(x-left)*w/sw,(y-top)*h/sh])
  const F=width*s,d=id=>detail[id]/100
@@ -1321,7 +1325,7 @@ function portrait(g,p,style,x,y,w,h,power,small=false){
  }else g.drawImage(im,x,y,w,h)
  if(power>0&&lightReady(p))lightPortrait(g,p,style,x,y,w,h,power)
  if(power>0&&p.landmarks&&p.regions&&Object.values(detail).some(Boolean)){
-  const f=facePatch(p,style,1,small)
+  const f=facePatch(p,style,1,small,g===ctx)
   g.save();g.globalAlpha*=power
   g.drawImage(f.canvas,x+w*f.left,y+h*f.top,w*f.sw,h*f.sh);g.restore()
  }
@@ -1458,7 +1462,20 @@ function drawBase(c){if(photos.length&&layoutMode==='single'){c.clearRect(0,0,W,
 function fontFor(l){if(l.font==='sans')return `${l.size}px Arial,sans-serif`;if(l.font==='italic')return `italic ${l.size}px Georgia,serif`;if(l.font==='display')return `700 ${l.size}px 'Times New Roman',Georgia,serif`;return `${l.size}px Georgia,'Songti SC',serif`}
 function drawLayers(c){layers.forEach((l,i)=>{if(!l.visible)return;c.save();c.translate(l.x,l.y);c.rotate((l.rotate||0)*Math.PI/180);c.globalAlpha=l.opacity==null?1:l.opacity/100;c.fillStyle=l.color||themes[theme].ink;c.textAlign=l.align||'center';if(l.type==='ring'){c.strokeStyle=l.color||accentColor;c.lineWidth=Math.max(2,l.size/18);c.beginPath();c.arc(0,0,l.size/2,0,Math.PI*2);c.stroke()}else if(l.type==='flower'||l.type==='star'||l.type==='stamp'){c.font=fontFor(l);c.fillText(l.text,0,0)}else{c.font=fontFor(l);const words=(l.text||'').split('\n');words.forEach((line,j)=>c.fillText(line,0,j*l.size*1.15))}
  if(!quick()&&c===ctx&&i===selected){let txt=l.type==='ring'?'':l.text||'✧',m=txt?Math.max(40,c.measureText(txt).width):l.size;let h=txt?l.size*1.3:l.size+20;c.globalAlpha=1;c.strokeStyle='#b75f81';c.lineWidth=1.5;c.setLineDash([6,4]);c.strokeRect(-m/2-9,-h+8,m+18,h+12)}c.restore()})}
-function draw(){drawBase(ctx);if(!compare)drawLayers(ctx)}
+function draw(){
+ try{
+  drawBase(ctx)
+  if(!compare)drawLayers(ctx)
+  if(ctx.isContextLost?.())throw Error('preview unavailable')
+  screenArt.drawImage(ctx.canvas,0,0)
+ }catch(e){
+  console.warn('Preview failed',e)
+  ctx.canvas.width=W
+  $('status').textContent='预览未更新，已保留上次画面'
+ }
+}
+canvas.addEventListener('contextrestored',draw)
+ctx.canvas.addEventListener('contextrestored',draw)
 function layer(type,text,x,y,size,color){return {id:Date.now()+Math.random(),type,text,x,y,size,color:color||themes[theme].ink,opacity:100,rotate:0,visible:true,align:'center',font:type==='headline'?'display':'serif'}}
 function add(type){snapshot();let item;if(type==='headline')item=layer('headline','YOUR OWN STORY',450,610,58,accentColor);if(type==='caption')item=layer('caption','A beautiful day to remember',450,710,25,themes[theme].ink);if(type==='stamp')item=layer('stamp','ISSUE Nº 01',720,250,23,accentColor);if(type==='ring')item=layer('ring','',730,780,90,accentColor);if(type==='flower')item=layer('flower','✿',730,310,76,accentColor);if(type==='star')item=layer('star','✧',180,300,76,accentColor);layers.push(item);selected=layers.length-1;draw();syncLayers();syncProperties()}
 function syncLayers(){let root=$('layers');root.innerHTML='';if(!layers.length){root.innerHTML='<div class="empty">还没有自定义图层</div>';return}layers.forEach((l,i)=>{const el=document.createElement('div');el.className='layer-row'+(i===selected?' selected':'');let icon=l.type==='ring'?'◯':l.type==='flower'?'✿':l.type==='star'?'✧':l.type==='stamp'?'▣':'T';let name=l.text||'圆环装饰';el.innerHTML=`<span class="layer-icon">${icon}</span><span class="layer-name"></span><button title="显示/隐藏">${l.visible?'◉':'○'}</button>`;el.querySelector('.layer-name').textContent=name;el.querySelector('button').onclick=e=>{e.stopPropagation();snapshot();l.visible=!l.visible;draw();syncLayers()};el.onclick=()=>{selected=i;draw();syncLayers();syncProperties()};root.appendChild(el)})}
@@ -1499,7 +1516,7 @@ $('photo').onchange=async e=>{
   alert('未能处理所选照片。请尝试较小的 JPG 或 PNG 图片。')
   return
  }finally{setBusy(false)}
- compare=false;$('compare').textContent='看原图';$('compare').setAttribute('aria-pressed',false);snapshot();if(quick()){detail=defaults();cover=false;studio=false;amount=.86;layers=[];selected=null;syncLayers()}photos=!quick()&&photos.length+ok.length<=3?[...photos,...ok]:ok;layoutMode=photos.length===1?'single':'auto';photo=photos[0].image;activePhoto=0;photoState=photos[0].state;syncControls();syncPhotoSlots();draw();preparePortraits(ok)};
+ compare=false;$('compare').textContent='看原图';$('compare').setAttribute('aria-pressed',false);if(quick()){history.length=0;future.length=0;updateHistoryButtons()}else snapshot();if(quick()){detail=defaults();cover=false;studio=false;amount=.86;layers=[];selected=null;syncLayers()}photos=!quick()&&photos.length+ok.length<=3?[...photos,...ok]:ok;layoutMode=photos.length===1?'single':'auto';photo=photos[0].image;activePhoto=0;photoState=photos[0].state;syncControls();syncPhotoSlots();draw();preparePortraits(ok)};
 $('layoutMode').onchange=e=>{snapshot();layoutMode=e.target.value;draw();syncControls()};
 ['photoZoom','brightness','saturation','layerSize','layerOpacity','layerRotate','bgColor','accentColor'].forEach(id=>$(id).addEventListener('pointerdown',()=>snapshot(),{once:false}));$('layerText').addEventListener('focus',()=>snapshot());
 $('photoZoom').oninput=e=>{photoState.zoom=+e.target.value;$('zoomVal').textContent=photoState.zoom.toFixed(2)+'×';draw()};$('brightness').oninput=e=>{photoState.brightness=+e.target.value;$('brightVal').textContent=e.target.value+'%';draw()};$('saturation').oninput=e=>{photoState.saturation=+e.target.value;$('satVal').textContent=e.target.value+'%';draw()};$('filter').onchange=e=>{snapshot();photoState.filter=e.target.value;draw()};$('photoFrame').onchange=e=>{snapshot();photoState.frame=e.target.value;draw()};$('resetPhoto').onclick=()=>{snapshot();centerPhoto();photoState.zoom=1;photoState.brightness=100;photoState.saturation=100;photoState.filter='none';syncControls();draw()};
