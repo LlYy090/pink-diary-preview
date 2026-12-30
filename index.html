@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pink Diary · 1.0 Beta · 人像精修</title>
+<title>Pink Diary · 1.0 Beta 2 · 人像精修</title>
 <style>
 :root{--ink:#493943;--muted:#907d87;--pink:#c87996;--line:#eadde3;--paper:#fffdfd;--soft:#f8f2f4;--shadow:0 12px 34px rgba(69,42,55,.07)}
 *{box-sizing:border-box}body{margin:0;background:#f6f1f3;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -170,10 +170,10 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
 </aside>
 <section class="stage">
   <div class="stage-top"><strong id="stageTitle">GIRL'S DAY / SWEET EDITION</strong><span>900 × 1200 · 3:4 COVER</span></div>
-  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
+  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta 2</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
   <div id="fast"><div class="row result-actions"><button id="compare" class="opts">看原图</button><button id="save" class="opts">保存高清图</button></div><div class="opts row"><button id="space">保留原景</button><button id="mode">杂志封面</button><button id="editNew">精修</button></div><div class="styleBox opts">
 <label for="choose">写真风格</label><select id="choose"></select>
-<span id="verse"></span></div><label class="opts" id="effect">精修强度<input id="amount" type="range" min="0" max="100" value="86"><output id="pct">86%</output></label><div class="row"><label for="photo" id="pick">选择照片</label></div><div id="status" role="status">选一张单人照自动精修，选多张做拼贴</div><button type="button" id="privacy">照片仅在本机处理 · 使用说明</button>
+<span id="verse"></span></div><label class="opts" id="effect">精修强度<input id="amount" type="range" min="0" max="100" value="86"><output id="pct">86%</output></label><div class="row"><label for="photo" id="pick">选择照片</label></div><button hidden id="retryLoad">重新加载精修</button><div id="status" role="status">选一张单人照自动精修，选多张做拼贴</div><button type="button" id="privacy">照片仅在本机处理 · 使用说明</button>
 <dialog id="guide" aria-labelledby="guideTitle">
 <h2 id="guideTitle">照片留在你的设备上</h2>
 <p>Pink Diary 在浏览器中分析面部位置和人物区域，不上传照片或面部数据，也不自动保存草稿。编辑记录可用于撤销，刷新页面会清空当前作品。首次使用会联网加载修图工具，照片不会上传。</p>
@@ -208,7 +208,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
  </div>
 </aside>
 </main>
-<footer>Pink Diary 1.0 Beta · 仅在本机处理 · 1800 × 2400 PNG</footer>
+<footer>Pink Diary 1.0 Beta 2 · 仅在本机处理 · 1800 × 2400 PNG</footer>
 <script>
 (()=>{
 'use strict';
@@ -449,13 +449,94 @@ function locate(im){
 }
 
 const versions={'/bundle.gz': '"9fbdc109ed3380cd6bee3f98a74a3096ffc467eac11e821007fcf60a9a982f1c"', '/loader.gz': '"4f5a5837c074d57bb928631bb6dbe7ec4457cbad688fa29c136ad42dd85de37a"', '/wasm.gz': '"37691f9ca75cae4472269e0c397224a5c576214c03bae050a7345df86922ba4d"', '/model.gz': '"2ff84bef3f145f6083f1d5e251e4b17e90c57b4d0deb1eb4b01e5ad27a569eda"', '/faceModel.gz': '"6bbc51e8b6f21180aebc84e7c46c586feba8074cf5395eed16ec7b948d0f4a02"'};const resources=new Map()
-
-async function loadResource(id){
- const file=id+'-'+versions['/'+id+'.gz'].slice(1,17)+'.bin'
- const response=await fetch(file)
- if(!response.ok)throw Error('Resource unavailable')
- return response
+const parts={"bundle": [["bundle-9fbdc109ed3380cd-0.bin", 40674]], "loader": [["loader-4f5a5837c074d57b-0.bin", 50415]], "wasm": [["wasm-37691f9ca75cae44-0.bin", 786432], ["wasm-37691f9ca75cae44-1.bin", 786432], ["wasm-37691f9ca75cae44-2.bin", 786432], ["wasm-37691f9ca75cae44-3.bin", 596485]], "model": [["model-2ff84bef3f145f60-0.bin", 786432], ["model-2ff84bef3f145f60-1.bin", 786432], ["model-2ff84bef3f145f60-2.bin", 786432], ["model-2ff84bef3f145f60-3.bin", 786432], ["model-2ff84bef3f145f60-4.bin", 786432], ["model-2ff84bef3f145f60-5.bin", 786432], ["model-2ff84bef3f145f60-6.bin", 786432], ["model-2ff84bef3f145f60-7.bin", 786432], ["model-2ff84bef3f145f60-8.bin", 786432], ["model-2ff84bef3f145f60-9.bin", 786432], ["model-2ff84bef3f145f60-10.bin", 786432], ["model-2ff84bef3f145f60-11.bin", 786432], ["model-2ff84bef3f145f60-12.bin", 786432], ["model-2ff84bef3f145f60-13.bin", 786432], ["model-2ff84bef3f145f60-14.bin", 786432], ["model-2ff84bef3f145f60-15.bin", 786432], ["model-2ff84bef3f145f60-16.bin", 786432], ["model-2ff84bef3f145f60-17.bin", 786432], ["model-2ff84bef3f145f60-18.bin", 786432], ["model-2ff84bef3f145f60-19.bin", 186774]], "faceModel": [["faceModel-6bbc51e8b6f21180-0.bin", 786432], ["faceModel-6bbc51e8b6f21180-1.bin", 786432], ["faceModel-6bbc51e8b6f21180-2.bin", 786432], ["faceModel-6bbc51e8b6f21180-3.bin", 786432], ["faceModel-6bbc51e8b6f21180-4.bin", 188305]]}
+const downloaded=new Map()
+let preparation,sequence=0,progress=''
+function limit(task,ms){
+ let timer
+ return Promise.race([task,new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(Error('timeout')),ms)
+ })]).finally(()=>clearTimeout(timer))
 }
+async function getPart([file,size]){
+ for(let attempt=0;attempt<2;attempt++){
+  const controller=new AbortController()
+  try{
+   const data=await limit(fetch(file,{signal:controller.signal,cache:attempt?'reload':'default'})
+    .then(r=>{if(!r.ok)throw Error('download');return r.arrayBuffer()}),12000)
+   if(data.byteLength!==size)throw Error('incomplete')
+   downloaded.set(file,data)
+   return
+  }catch(err){
+   controller.abort()
+   if(attempt)throw err
+  }
+ }
+}
+async function loadResource(id){
+ return new Response(new Blob(parts[id].map(([file])=>downloaded.get(file))))
+}
+function reportLoad(message){
+ progress=message
+ if(!compare)$('status').textContent=message
+}
+async function loadAll(){
+ const queue=Object.values(parts).flat()
+ const total=queue.reduce((n,p)=>n+p[1],0)
+ let halted=false
+ async function worker(){
+  while(queue.length&&!halted){
+   const part=queue.shift()
+   if(downloaded.has(part[0]))continue
+   try{await getPart(part)}catch(e){halted=true;throw e}
+   if(halted)return
+   const bytes=Array.from(downloaded.values()).reduce((n,b)=>n+b.byteLength,0)
+   reportLoad('正在加载精修 · '+Math.floor(100*bytes/total)+'%')
+  }
+ }
+ reportLoad('首次加载精修工具，照片留在本机')
+ try{
+  await limit(Promise.all(Array.from({length:4},worker)),60000)
+  reportLoad('正在本机准备精修…')
+  await limit(Promise.all(Object.keys(parts).map(id=>
+   asset(id,id==='wasm'?'application/wasm':['bundle','loader'].includes(id)?'text/javascript':null)
+  )),15000)
+  downloaded.clear()
+ }catch(e){halted=true;throw e}
+}
+async function preparePortraits(group){
+ const ticket=++sequence
+ const retry=$('retryLoad')
+ retry.hidden=true
+ retry.onclick=()=>preparePortraits(group)
+ try{
+  if(typeof DecompressionStream==='undefined'||typeof WebAssembly==='undefined')throw Error('unsupported')
+  await (preparation??=loadAll().catch(e=>{preparation=null;throw e}))
+  for(const p of group){
+   if(ticket!==sequence)return
+   reportLoad('正在本机精修…')
+   const processed={...p}
+   await limit(separate(processed),20000)
+   if(ticket!==sequence)return
+   if(!processed.regions||processed.faceError)throw Error('model')
+   Object.assign(p,processed)
+   patches.delete(p.image)
+  }
+  progress=''
+  syncStudio()
+  draw()
+ }catch(e){
+  if(ticket!==sequence)return
+  console.warn('Portrait preparation',e)
+  if(e.message==='unsupported'){
+   reportLoad('当前浏览器不支持精修，请用系统浏览器打开')
+  }else{
+   reportLoad('精修未完成，照片已保留')
+   retry.hidden=false
+  }
+ }
+}
+
 function asset(id,type){
  if(!resources.has(id)){
   resources.set(id,loadResource(id).then(async res=>{
@@ -667,6 +748,7 @@ function syncStudio(){
  if(p){
   $('status').textContent=layoutMode==='single'?(count?(usable&&studio?'影棚背景':'原景')+' · '+(amount&&Object.values(detail).some(Boolean)?(p.gentle?'轻度精修完成':'精修完成'):'未精修'):(!p.regions?'人物分区不可用，已跳过精修':p.faceError?'面部模型不可用，已跳过精修':'未检测到可精修的人脸，已跳过精修')):photos.length+' 张拼贴 · '+count+' 张已定位'
  }
+ if(progress&&!compare)$('status').textContent=progress
  $('detail9').hidden=!count
  $('amount').disabled=!count
  for(const input of document.querySelectorAll('[data-part]')){
@@ -1177,27 +1259,13 @@ $('photo').onchange=async e=>{
  setBusy(true)
  $('status').textContent='正在准备精修，首次使用需要一点时间…'
  const ok=[]
- 
- try{
-  let ready=0;await Promise.all(['bundle','loader','wasm','model','faceModel'].map(id=>
-   asset(id, id==='wasm'?'application/wasm':['bundle','loader'].includes(id)?'text/javascript':null).then(()=>{
-    $('status').textContent='正在准备精修 · '+(++ready)+'/5'
-   })
-  ))
- }catch{
-  setBusy(false);refresh();syncStudio()
-  alert('精修工具暂未加载成功，请检查网络后重新选图。')
-  return
- }
- $('status').textContent='正在本机处理照片…'
  try{
   for(const f of files){
    const url=URL.createObjectURL(f),im=new Image()
    try{
     im.src=url
-    await im.decode()
+    await limit(im.decode(),15000)
     const p={face:locate(im),image:im,name:f.name,state:{x:0,y:0,zoom:1,brightness:100,saturation:100,filter:'none',frame:'auto'}}
-    await separate(p)
     ok.push(p)
    }finally{URL.revokeObjectURL(url)}
   }
@@ -1206,7 +1274,7 @@ $('photo').onchange=async e=>{
   alert('未能处理所选照片。请尝试较小的 JPG 或 PNG 图片。')
   return
  }finally{setBusy(false)}
- compare=false;$('compare').textContent='看原图';$('compare').setAttribute('aria-pressed',false);snapshot();if(quick()){detail=defaults();cover=false;studio=false;amount=.86;layers=[];selected=null;syncLayers()}photos=!quick()&&photos.length+ok.length<=3?[...photos,...ok]:ok;layoutMode=photos.length===1?'single':'auto';photo=photos[0].image;activePhoto=0;photoState=photos[0].state;syncControls();syncPhotoSlots();draw()};
+ compare=false;$('compare').textContent='看原图';$('compare').setAttribute('aria-pressed',false);snapshot();if(quick()){detail=defaults();cover=false;studio=false;amount=.86;layers=[];selected=null;syncLayers()}photos=!quick()&&photos.length+ok.length<=3?[...photos,...ok]:ok;layoutMode=photos.length===1?'single':'auto';photo=photos[0].image;activePhoto=0;photoState=photos[0].state;syncControls();syncPhotoSlots();draw();preparePortraits(ok)};
 $('layoutMode').onchange=e=>{snapshot();layoutMode=e.target.value;draw();syncControls()};
 ['photoZoom','brightness','saturation','layerSize','layerOpacity','layerRotate','bgColor','accentColor'].forEach(id=>$(id).addEventListener('pointerdown',()=>snapshot(),{once:false}));$('layerText').addEventListener('focus',()=>snapshot());
 $('photoZoom').oninput=e=>{photoState.zoom=+e.target.value;$('zoomVal').textContent=photoState.zoom.toFixed(2)+'×';draw()};$('brightness').oninput=e=>{photoState.brightness=+e.target.value;$('brightVal').textContent=e.target.value+'%';draw()};$('saturation').oninput=e=>{photoState.saturation=+e.target.value;$('satVal').textContent=e.target.value+'%';draw()};$('filter').onchange=e=>{snapshot();photoState.filter=e.target.value;draw()};$('photoFrame').onchange=e=>{snapshot();photoState.frame=e.target.value;draw()};$('resetPhoto').onclick=()=>{snapshot();centerPhoto();photoState.zoom=1;photoState.brightness=100;photoState.saturation=100;photoState.filter='none';syncControls();draw()};
@@ -1216,6 +1284,7 @@ $('bgColor').oninput=e=>{bgColor=e.target.value;draw()};$('accentColor').oninput
 $('delete').onclick=()=>{if(selected===null)return;snapshot();layers.splice(selected,1);selected=null;draw();syncLayers();syncProperties()};$('duplicate').onclick=()=>{if(selected===null)return;snapshot();let cp=clone(layers[selected]);cp.id=Date.now()+Math.random();cp.x+=28;cp.y+=28;layers.push(cp);selected=layers.length-1;draw();syncLayers();syncProperties()};$('moveUp').onclick=()=>{if(selected===null||selected>=layers.length-1)return;snapshot();[layers[selected],layers[selected+1]]=[layers[selected+1],layers[selected]];selected++;draw();syncLayers()};$('moveDown').onclick=()=>{if(selected===null||selected<=0)return;snapshot();[layers[selected],layers[selected-1]]=[layers[selected-1],layers[selected]];selected--;draw();syncLayers()};$('toggleVisibility').onclick=()=>{if(selected===null)return;snapshot();layers[selected].visible=!layers[selected].visible;draw();syncLayers()};
 $('undo').onclick=undo;$('redo').onclick=redo;$('resetLayout').onclick=()=>{snapshot();layers=[];selected=null;layoutMode='auto';activePhoto=0;photos.forEach(p=>p.state={x:0,y:0,zoom:1,brightness:100,saturation:100,filter:'none',frame:'auto'});photoState=photos[0]?.state||{x:0,y:0,zoom:1,brightness:100,saturation:100,filter:'none',frame:'auto'};applyTheme(theme,false);syncLayers();syncControls();syncPhotoSlots();draw()};
 $('export').onclick=async()=>{
+ if(progress&&!confirm('自动精修还没完成，要保存当前预览吗？'))return
  
 
  const out=document.createElement('canvas')
