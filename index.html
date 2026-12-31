@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pink Diary · 1.0 Beta 6 · 人像精修</title>
+<title>Pink Diary · 1.0 Beta 7 · 人像精修</title>
 <style>
 :root{--ink:#493943;--muted:#907d87;--pink:#c87996;--line:#eadde3;--paper:#fffdfd;--soft:#f8f2f4;--shadow:0 12px 34px rgba(69,42,55,.07)}
 *{box-sizing:border-box}body{margin:0;background:#f6f1f3;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -178,7 +178,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
 </aside>
 <section class="stage">
   <div class="stage-top"><strong id="stageTitle">GIRL'S DAY / SWEET EDITION</strong><span>900 × 1200 · 3:4 COVER</span></div>
-  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta 6</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
+  <label for="photo" id="intro"><small>THE PORTRAIT ISSUE</small><em>✧</em><b>Pink<br>Diary</b><i>1.0 Beta 7</i><strong>人像精修</strong><small>PORTRAIT　/　STUDIO</small></label><div class="canvas-shell"><canvas id="art" width="900" height="1200"></canvas></div>
   <div id="fast"><div class="row result-actions"><button id="compare" class="opts">看原图</button><button id="save" class="opts">保存高清图</button></div><div class="opts row"><button id="space">保留原景</button><button id="mode">杂志封面</button><button id="editNew">精修</button></div><div class="styleBox opts">
 <label for="choose">写真风格</label><select id="choose"></select>
 <span id="verse"></span></div><label class="opts" id="effect">精修强度<input id="amount" type="range" min="0" max="100" value="86"><output id="pct">86%</output></label><div class="row"><label for="photo" id="pick">选择照片</label></div><button hidden id="retryLoad">重新加载精修</button><div id="panHint" hidden>单指拖动 · 双指缩放 <button hidden id="resetFrame">恢复构图</button></div><div id="status" role="status">选一张单人照自动精修，选多张做拼贴</div><button type="button" id="privacy">照片仅在本机处理 · 使用说明</button>
@@ -216,7 +216,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 22px 24px;color:#ac9aa3;font-siz
  </div>
 </aside>
 </main>
-<footer>Pink Diary 1.0 Beta 6 · 仅在本机处理 · 1800 × 2400 PNG</footer>
+<footer>Pink Diary 1.0 Beta 7 · 仅在本机处理 · 1800 × 2400 PNG</footer>
 <script>
 (()=>{
 'use strict';
@@ -589,7 +589,20 @@ function limit(task,ms){
   timer=setTimeout(()=>reject(Error('timeout')),ms)
  })]).finally(()=>clearTimeout(timer))
 }
+// Only versioned model fragments go into persistent storage.
+const modelCache=Promise.resolve().then(()=>caches.open('pink-diary-models-v1')).catch(()=>null)
 async function getPart([file,size]){
+ const store=await modelCache
+ if(store){
+  try{
+   const hit=await store.match(file)
+   if(hit){
+    const data=await hit.arrayBuffer()
+    if(data.byteLength===size){downloaded.set(file,data);return}
+    await store.delete(file)
+   }
+  }catch{}
+ }
  for(let attempt=0;attempt<2;attempt++){
   const controller=new AbortController()
   try{
@@ -597,6 +610,7 @@ async function getPart([file,size]){
     .then(r=>{if(!r.ok)throw Error('download');return r.arrayBuffer()}),8000)
    if(data.byteLength!==size)throw Error('incomplete')
    downloaded.set(file,data)
+   if(store)store.put(file,new Response(data)).catch(()=>{})
    return
   }catch(err){
    controller.abort()
@@ -609,11 +623,11 @@ async function loadResource(id){
 }
 function reportLoad(message){
  progress=message
- if(!compare)showProgress()
+ if(photos.length&&!compare)showProgress()
 }
 function showProgress(){
  const quickCount=photos.filter(lightReady).length
- const label=quickCount?(amount?(photos.length>1?quickCount+' 张轻修':'轻修可用'):'强度为 0'):''
+ const label=quickCount?(amount?(photos.length>1?quickCount+' 张轻修':'轻修完成，可保存'):'强度为 0'):''
  if(photos.length===1&&!quickCount&&!photos[0].landmarks&&quick()){
   $('status').textContent='点一下照片里的鼻尖即可轻修'+(progress?' · '+progress:'')
   return
@@ -631,32 +645,33 @@ async function loadAll(){
    if(downloaded.has(part[0]))continue
    try{await getPart(part)}catch(e){halted=true;throw e}
    if(halted)return
-   const bytes=Array.from(downloaded.values()).reduce((n,b)=>n+b.byteLength,0)
-   reportLoad('加载精修 '+Math.floor(100*bytes/total)+'%')
   }
  }
- reportLoad('正在加载细节')
  try{
   await limit(Promise.all(Array.from({length:4},worker)),40000)
-  reportLoad('正在本机准备精修…')
   await limit(Promise.all(ids.map(id=>
    asset(id,id==='wasm'?'application/wasm':['bundle','loader'].includes(id)?'text/javascript':null)
   )),15000)
   downloaded.clear()
  }catch(e){halted=true;throw e}
 }
+async function warmPortrait(){
+ if(typeof DecompressionStream==='undefined'||typeof WebAssembly==='undefined')throw Error('unsupported')
+ await (preparation??=loadAll().catch(e=>{preparation=null;throw e}))
+ await (faceNet??=loadFaceNet().catch(e=>{faceNet=null;throw e}))
+}
+// Let the picker paint first. Honour the browser's reduced-data preference.
+if(!navigator.connection?.saveData)requestAnimationFrame(()=>setTimeout(()=>warmPortrait().catch(()=>{}),0))
 async function preparePortraits(group){
  const ticket=++sequence
  const retry=$('retryLoad')
  retry.hidden=true
  retry.onclick=()=>preparePortraits(group)
  try{
-  if(typeof DecompressionStream==='undefined'||typeof WebAssembly==='undefined')throw Error('unsupported')
-  reportLoad('加载精修中')
-  await (preparation??=loadAll().catch(e=>{preparation=null;throw e}))
+  reportLoad('正在优化细节')
+  await limit(warmPortrait(),45000)
   for(const p of group){
    if(ticket!==sequence)return
-   reportLoad('正在本机精修…')
    const processed={...p}
    await limit(refineFace(processed),15000)
    if(ticket!==sequence)return
@@ -673,7 +688,7 @@ async function preparePortraits(group){
   if(e.message==='unsupported'){
    reportLoad('完整精修需使用新版浏览器')
   }else{
-   reportLoad(e.message==='timeout'||e.name==='TypeError'?'网络较慢':'细节暂不可用')
+   reportLoad('细节精修暂不可用')
    retry.hidden=false
   }
  }
